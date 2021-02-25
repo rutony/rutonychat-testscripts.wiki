@@ -189,7 +189,7 @@ namespace RutonyChat {
         public void NewMessage(string site, string name, string text, bool system) {
             RutonyBot.SayToWindow(string.Format("site={0}, name={1}, text={2}", site, name, text));
         }
-        NewMessageEx(string site, string name, string text, bool system, Dictionary<string, string> Params) {
+        public void NewMessageEx(string site, string name, string text, bool system, Dictionary<string, string> Params) {
         }
 
         public void NewAlert(string site, string typeEvent, string subplan, string name, string text, float donate, string currency, int qty) {
