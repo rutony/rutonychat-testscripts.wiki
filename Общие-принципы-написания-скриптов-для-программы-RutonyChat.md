@@ -449,10 +449,10 @@ LabelBase.DictLabels[LabelBase.LabelType.Viewers_Youtube].Save();
 
 ```csharp
 
-// База чаттеров
+// База чаттеров, оперативная база, отсюда читаем ранги, вносим изменения, используется в первую очередь именно для чтения
 RankControl.ListChatters<ChatterRank>
 
-// Метод для обновления данных по чаттеру
+// Метод для обновления данных по чаттеру, по сути это список обьектов ChatterRank, которые в пакетном режиме вносятся в базу SQLite3, как есть возможность провести операцию
 RankControl.ListUpdateSQL.Add(ChatterRank crItem);
 
 ```
