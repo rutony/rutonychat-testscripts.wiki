@@ -433,3 +433,25 @@ LabelBase.DictLabels[LabelBase.LabelType.Viewers_Youtube].Params["Like"] = intLi
 LabelBase.DictLabels[LabelBase.LabelType.Viewers_Youtube].Params["Dislike"] = intDislike.ToString();
 LabelBase.DictLabels[LabelBase.LabelType.Viewers_Youtube].Save();
 ```
+
+## Работа с Рангами
+
+Общий принцап:
+В программе есть база данных с рангами. Она храниться в файле /dataX/ranks.db в формате SQLite3. Программа использует файл базы только для первичной загрузки и сохранения данных. Для оперативной же работы используется база RankControl.ListChatters.
+Итого есть 2 базы:
+* База SQLite3 (используюмая для хранения)
+* База RankControl.ListChatters(используюмая для оперативной работы, добавления, чтения, именения)
+
+Получается что работа вся происходит с RankControl.ListChatters, но для того что бы зафиксировать изменения нужно так же сделать изменения и в SQLite3 базе.
+
+Такая организация вынужденная для ускорения работы программы. Просто пример, нужно внести изменения на 50000 пользователей. Проще внести их в оперативную базу, и добавить в список изменений в SQLite3 базу, которая постепенно будет их вносить. Это позволит и сохранить данные по рангам на случай падения программы, так и сократит скорость закрытия программы.
+
+```csharp
+
+// База чаттеров
+RankControl.ListChatters<ChatterRank>
+
+// Метод для обновления данных по чаттеру
+RankControl.ListUpdateSQL.Add(ChatterRank crItem);
+
+```
