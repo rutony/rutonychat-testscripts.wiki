@@ -85,8 +85,10 @@ RutonyBot.GoodgameBot.SendCommand(<string>); // отправить команд�
 RutonyBot.GoodgameBot.GetUserId(string username); // получить ID по нику
 RutonyBot.GoodgameBot.SendBan(string username, string(int) seconds); // бан на гг
 RutonyBot.YoutubeBot.Say(<string>); // чат ютуба
-RutonyBot.SayToWindow(<string>); // сообщение в окно программы
-RutonyBot.SayToWindow(<string>,<Color>); // сообщение в окно программы
+RutonyBot.SayToWindow(string _textParam); // сообщение в окно программы
+RutonyBot.SayToWindow(string _textParam, Color color);
+RutonyBot.SayToWindow(string _user, string _textParam);
+RutonyBot.SayToWindow(string _user, string _textParam, Color color);
 RutonyBot.BotSay(string text, List<ProgramProps.SiteEnum> targets); // отправка сообщения на список сайтов
 RutonyBot.BotSay(string text, List<string> targets); // аналогично выше команде
 RutonyBot.BotSay(string target, string text); // отправить сообщение на сайт target (универсальный метод, под любой сайт, пример, RutonyBot.BotSay("youtube", "123"); )
