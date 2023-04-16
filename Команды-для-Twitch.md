@@ -48,7 +48,10 @@
 Примеры использования:
 
 ```csharp 
+// включить режим чат только для подписчиков
 RutonyBot.SendTwitchCommand(RutonyBot.TwitchCommands.subscribers, "", "rutony","rutony","");
+// таймаут на 600 секунд
 RutonyBot.SendTwitchCommand(RutonyBot.TwitchCommands.timeout, "vasya 600 Тестовый бан", "rutony","rutony","");
+// анонс
 RutonyBot.SendTwitchCommand(RutonyBot.TwitchCommands.announceBlue, "$name проводит анонс с текстом $text", "rutony","ItsMyAnnounce","Test text");
 ```
