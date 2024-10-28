@@ -442,8 +442,8 @@ LabelBase.DictLabels[LabelBase.LabelType.Viewers_Youtube].Save();
 
 В программе есть база данных с рангами. Она храниться в файле /dataX/ranks.db в формате SQLite3 (программа для работы с базой [DB Browser for SQLite](https://sqlitebrowser.org/)). Программа использует файл базы SQLite3 только для первичной загрузки и сохранения данных в оперативную базу. Для оперативной же работы используется база RankControl.ListChatters.
 Итого есть 2 базы:
-* База SQLite3 (используюмая для хранения)
-* База RankControl.ListChatters(используюмая для оперативной работы, добавления, чтения, изменения)
+* База SQLite3 (используемая для хранения)
+* База RankControl.ListChatters(используемая для оперативной работы, добавления, чтения, изменения)
 
 Получается что работа вся происходит с RankControl.ListChatters, но для того что бы зафиксировать изменения нужно так же сделать изменения и в SQLite3 базе.
 
@@ -457,4 +457,442 @@ RankControl.ListChatters<ChatterRank>
 // Метод для обновления данных по чаттеру, по сути это список обьектов ChatterRank, которые в пакетном режиме вносятся в базу SQLite3, как есть возможность провести операцию
 RankControl.ListUpdateSQL.Add(ChatterRank crItem);
 
+```
+
+## Пример #1
+
+По команде в чате !rank бот отправляет сообщение: Никнейм у тебя N кредитов
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using Newtonsoft.Json;
+using System.Linq;
+using System.Globalization;
+using System.Drawing;
+
+namespace RutonyChat {
+    public class Script {
+
+        public void InitParams(string param) {		
+
+			
+        }
+
+        public void Closing() {
+
+        }
+
+        public void NewMessage(string site, string name, string text, bool system) {   
+            
+        }
+
+		
+		public void ShowAlert(string name, float sum, string text) {
+
+		}
+		
+        public void NewAlert(string site, string typeEvent, string subplan, string name, string text, float donate, string currency, int qty) {
+
+
+        }
+
+        public void NewMessageEx(string site, string name, string text, bool system, Dictionary<string, string> Params) {
+
+            if (text == "!rank") {
+                RankControl.ChatterRank crItem = RankControl.ListChatters.FindLast(r => r.Nickname == "rutony");
+                if (crItem != null) {
+                    RutonyBot.BotSay(site, name + " у тебя " + crItem.CreditsQty.ToString() + " кредитов");
+                }
+            }
+
+        }
+    }
+}
+```
+
+## Пример #2
+
+По команде в чате !цена или !price и название предмета, выдавать информацию о цене предмета из игры Escape from Tarkov. Предусмотреть возможность задать имя команды в программе.
+
+```csharp
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using System.Linq;
+
+namespace RutonyChat {
+    public class Script {
+
+        public List<string> ListKeywords = new List<string>();
+
+        public void InitParams(Dictionary<string, string> param) {
+
+            // параметры скрипта 
+            string Keywords = "";
+            if (param.ContainsKey("Keywords")) {
+                try {
+                    Keywords = param["Keywords"];
+                } catch { }
+            }
+
+            ListKeywords = Keywords.Split(',').ToList();
+
+            RutonyBot.SayToWindow("Tarkov prices script connected");
+
+        }
+
+        public void Closing() {
+            RutonyBot.SayToWindow("Tarkov prices script disconnected");
+        }
+
+        public void NewMessage(string site, string name, string text, bool system) {
+
+            //RutonyBot.SayToWindow(string.Format("site={0}, name={1}, text={2}", site, name, text));
+
+        }
+        public class Ru {
+            public string id;
+            public string name;
+            public string shortName;
+            public int lastLowPrice;
+        }
+
+        public class Data {
+            public List<Ru> ru = new List<Ru>();
+        }
+        public class RootItems {
+            public Data data = new Data();
+        }
+
+        public async Task<string> GetProductsData(string _itemName) {
+
+            //ServicePointManager.SecurityProtocol = SecurityProtocolType.Ssl3 | SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12;
+
+            var client = new HttpClient();
+            var request = new HttpRequestMessage(HttpMethod.Post, @"https://api.tarkov.dev/graphql");
+            var content = new StringContent("{\"query\": \"{ru: items(lang: ru name: \\\"" + _itemName + "\\\") {id name shortName lastLowPrice} }\"}", null, "application/json");
+
+            string res = "";
+
+            try {
+                request.Content = content;
+                var response = await client.SendAsync(request);
+                response.EnsureSuccessStatusCode();
+
+                res = await response.Content.ReadAsStringAsync();
+            } catch { }
+
+            return res;
+
+        }
+
+        public void NewMessageEx(string site, string name, string text, bool system, Dictionary<string, string> Params) {
+
+            foreach (string itemKeyword in ListKeywords) {
+                if (text.ToLower().StartsWith(itemKeyword)) {
+
+                    string[] arrString = text.Split(' ');
+
+                    string itemName = text.Replace(itemKeyword, "").Trim();
+
+                    string itemsDataRequest = GetProductsData(itemName).GetAwaiter().GetResult();
+
+                    RootItems itemsData = JsonConvert.DeserializeObject<RootItems>(itemsDataRequest);
+
+                    if (itemsData.data.ru.Count > 0) {
+                        RutonyBot.BotSay(site, itemsData.data.ru[0].name + " стоит " + itemsData.data.ru[0].lastLowPrice + " рублей");
+                    } else {
+                        RutonyBot.BotSay(site, "Информации об " + itemName + " не обнаружено!");
+                    }
+
+                    return;
+                }
+            }
+
+        }
+
+        public void NewAlert(string site, string typeEvent, string subplan, string name, string text, float donate, string currency, int qty) {
+
+
+        }
+    }
+}
+```
+
+```json
+{
+    "params": [
+        {
+            "name": "Keywords",
+            "desc": {
+              "russian": "Команда для отображения цены",
+              "english": "Command",
+              "tchinese": "Command "
+            },
+            "type": "string",
+            "default": "!price,!цена"
+          }
+    ]
+  }
+```
+
+## Пример 3
+
+Реализовать автоматический сбор ссылок из чата в которых содержится steamcommunity упоминание в текстовый файл.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using Newtonsoft.Json;
+using System.Linq;
+
+namespace RutonyChat {
+    public class Script {
+
+        string SaveFilename = @"c:\links.txt";
+
+        public void InitParams(Dictionary<string, string> param) {
+            RutonyBot.SayToWindow("Сбор ссылок на steamcommunity включен");
+
+            if (param.ContainsKey("SaveFile")) {
+                try {
+                    SaveFilename = param["SaveFile"];
+                } catch { }
+            }
+        }
+
+        public void Closing() {
+            RutonyBot.SayToWindow("Сбор ссылок на steamcommunity отключен");
+        }
+
+        public void NewMessage(string site, string name, string text, bool system) {
+
+            if (text.Contains("steamcommunity")) {
+                RutonyBotFunctions.FileAddString(SaveFilename, string.Format("{0}> {1}: {2}", DateTime.Now.ToString(), name, text));
+            }
+        }
+
+        public void NewAlert(string site, string typeEvent, string subplan, string name, string text, float donate, string currency, int qty) {
+
+        }
+    }
+}
+```
+
+## Пример 4
+
+Автоматическое приветствие Новых зрителей, предусмотреть вариативность приветствия
+
+```csharp
+using System;
+using System.Threading;
+using System.Collections.Generic;
+
+namespace RutonyChat {
+    public class Script {
+        public void InitParams(string param) {            
+
+          RutonyBot.SayToWindow("Приветствие подключено!");
+        }
+
+        public void Closing() {
+
+        }
+
+
+        public void NewMessage(string site, string name, string text, bool system) {
+
+            if (system) {
+                return;
+            }
+            
+        }
+
+        public void NewAlert(string site, string typeEvent, string subplan, string name, string text, float donate, string currency, int qty) {
+
+            if (typeEvent == "new_viewer")  {
+                List<string> ListHello = new List<string>();
+                ListHello.Add("$name, привет! Как дела?");
+                ListHello.Add("Вот это поворот сам $name зашел на огонек!");
+                ListHello.Add("$name, привет!");
+                ListHello.Add("Дай пятюню $name!");
+                ListHello.Add("Всем выйти из сумрака $name в чате!");
+                ListHello.Add("Здраствуй $name садись присаживайся");
+                ListHello.Add("Я вижу тебя $name 🕵🏼");
+
+                Random rnd = new Random();
+                int ind = rnd.Next(ListHello.Count - 1);
+
+                string msg = ListHello[ind].Replace("$name", name);
+                RutonyBot.SayToWindow(msg);
+            }
+        }
+
+    }
+}
+```
+
+## Пример 5
+
+Реализовать автоматическую выдачу VIP для Твитч. VIP выдается на месяц. При запуске скрипта производится проверка на просроченность VIP и его снятие. Предусмотреть возможность настройки параметров скрипта.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
+using System.Threading;
+using System.Drawing;
+using System.IO;
+using System.Xml.Linq;
+
+namespace RutonyChat {
+    public class Script {
+
+        public int VipPrice = 15000;
+        public int VipExpireDays = 30;
+
+        public string VipText = "$name, выдана VIP, носи с гордостью и не позорь канал";
+        public string VipTextExpire = "$name, подписка на VIP кончилась";
+
+        private string FileName = "vip_expires.json";
+
+        public class VipInfoItem {
+            public string Nickname = string.Empty;
+            public DateTime DT = DateTime.MinValue;
+        }
+        public List<VipInfoItem> ListVipInfo = new List<VipInfoItem>();
+
+        public void InitParams(Dictionary<string, string> param) {
+            
+            RutonyBot.SayToWindow("Авто випки [Подключились]", Color.YellowGreen);
+
+            if (param.ContainsKey("VipPrice")) {
+                try {
+                    VipPrice = int.Parse(param["VipPrice"]);
+                } catch { }
+            }
+
+            if (param.ContainsKey("VipExpireDays")) {
+                try {
+                    VipExpireDays = int.Parse(param["VipExpireDays"]);
+                } catch { }
+            }
+
+            if (File.Exists(ProgramProps.dir + FileName)) {
+
+                try {
+                    ListVipInfo = JsonConvert.DeserializeObject<List<VipInfoItem>>(ProgramProps.dir + FileName);
+                } catch { 
+                    ListVipInfo = new List<VipInfoItem>() { };
+                }
+
+                foreach (VipInfoItem itemVipInfo in ListVipInfo) {
+                    if (itemVipInfo.DT.AddDays(VipExpireDays) > DateTime.Now) {
+                        RutonyBot.SendTwitchCommand(RutonyBot.TwitchCommands.unvip, itemVipInfo.Nickname, itemVipInfo.Nickname, itemVipInfo.Nickname, itemVipInfo.Nickname);
+
+                        RutonyBot.BotSay("twitch", VipTextExpire.Replace("$name", itemVipInfo.Nickname));
+                    }
+                }
+                SaveData();
+            }
+        }
+        public void Closing() {
+            RutonyBot.SayToWindow("Авто випки [Отключились]", Color.Red);
+            SaveData();
+        }
+        public void SaveData() {
+
+            try {
+                string textForSave = JsonConvert.SerializeObject(ListVipInfo, Formatting.Indented);
+
+                File.WriteAllText(ProgramProps.dir + FileName, textForSave);
+
+            } catch { }
+
+        }
+
+        public void NewMessage(string site, string name, string text, bool system) {
+
+        }
+
+        public void NewMessageEx(string site, string name, string text, bool system, Dictionary<string, string> Params) {
+
+        }
+
+        public void NewAlert(string site, string typeEvent, string subplan, string name, string text, float donate, string currency, int qty) {
+
+            if (typeEvent == "TwitchPoints" && donate == VipPrice) {
+
+                RutonyBot.SendTwitchCommand(RutonyBot.TwitchCommands.vip, name, name, name, name);
+                ListVipInfo.Add(new VipInfoItem() {
+                    Nickname = name,
+                    DT = DateTime.Now,
+                });
+                RutonyBot.BotSay("twitch", VipText.Replace("$name", name));
+
+                SaveData();
+
+            }
+
+        }
+    }
+}
+```
+
+```json
+{
+    "params": [
+
+        {
+            "name": "VipPrice",
+            "desc": {
+              "russian": "Цена VIP",
+              "english": "Цена VIP",
+              "tchinese": "Цена VIP"
+            },
+            "type": "integer",
+            "default": 15000,
+            "min": 10,
+            "max": 10000000
+        },
+        
+        {
+            "name": "VipExpireDays",
+            "desc": {
+              "russian": "Период выдачи VIP (дни)",
+              "english": "Период выдачи VIP (дни)",
+              "tchinese": "Период выдачи VIP (дни)"
+            },
+            "type": "integer",
+            "default": 30,
+            "min": 0,
+            "max": 100000000
+        },
+
+        {
+            "name": "VipText",
+            "desc": {
+              "russian": "Текст выдачи VIP",
+              "english": "Текст выдачи VIP",
+              "tchinese": "Текст выдачи VIP"
+            },
+            "type": "string",
+            "default": "$name, выдана VIP, носи с гордостью и не позорь канал"
+        },     
+        {
+            "name": "VipTextExpire",
+            "desc": {
+              "russian": "Текст отнятия VIP",
+              "english": "Текст отнятия VIP",
+              "tchinese": "Текст отнятия VIP"
+            },
+            "type": "string",
+            "default": "$name, подписка на VIP кончилась"
+        }
+    ]
+  }
 ```
