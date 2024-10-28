@@ -463,6 +463,7 @@ RankControl.ListUpdateSQL.Add(ChatterRank crItem);
 
 По команде в чате !rank бот отправляет сообщение: Никнейм у тебя N кредитов
 
+Файл скрипта: auto_simplerank.cs
 ```csharp
 using System;
 using System.Collections.Generic;
@@ -516,6 +517,7 @@ namespace RutonyChat {
 
 По команде в чате !цена или !price и название предмета, выдавать информацию о цене предмета из игры Escape from Tarkov. Предусмотреть возможность задать имя команды в программе.
 
+Файл скрипта: auto_tarkovprices.cs
 ```csharp
 using System.Collections.Generic;
 using System.Net.Http;
@@ -622,6 +624,7 @@ namespace RutonyChat {
 }
 ```
 
+Файл параметров: auto_tarkovprices.json
 ```json
 {
     "params": [
@@ -639,10 +642,11 @@ namespace RutonyChat {
   }
 ```
 
-## Пример 3
+## Пример #3
 
 Реализовать автоматический сбор ссылок из чата в которых содержится steamcommunity упоминание в текстовый файл.
 
+Файл скрипта: auto_savelinks.cs
 ```csharp
 using System;
 using System.Collections.Generic;
@@ -683,10 +687,11 @@ namespace RutonyChat {
 }
 ```
 
-## Пример 4
+## Пример #4
 
 Автоматическое приветствие Новых зрителей, предусмотреть вариативность приветствия
 
+Файл скрипта: auto_newviewer_hello.cs
 ```csharp
 using System;
 using System.Threading;
@@ -736,10 +741,11 @@ namespace RutonyChat {
 }
 ```
 
-## Пример 5
+## Пример #5
 
 Реализовать автоматическую выдачу VIP для Твитч. VIP выдается на месяц. При запуске скрипта производится проверка на просроченность VIP и его снятие. Предусмотреть возможность настройки параметров скрипта.
 
+Файл скрипта: auto_vip.cs
 ```csharp
 using System;
 using System.Collections.Generic;
@@ -843,6 +849,7 @@ namespace RutonyChat {
 }
 ```
 
+Файл параметров auto_vip.json
 ```json
 {
     "params": [
