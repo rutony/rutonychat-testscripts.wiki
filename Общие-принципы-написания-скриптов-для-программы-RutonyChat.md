@@ -903,3 +903,203 @@ namespace RutonyChat {
     ]
   }
 ```
+
+## Пример 6
+
+Пример проигрывания случайного звука из каталога при активации награды.
+
+```csharp
+using System.IO;
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Net;
+using NAudio.Wave;
+
+namespace RutonyChat {
+    public class Script {
+
+        public static class MP3Player {
+
+            private static Mp3FileReader mplayer = null;
+            private static WaveOut waveOut;
+
+            private static bool isOpen = false;
+            public static bool isPlaying = false;
+
+            public static void Close() {
+
+                if (waveOut != null) {
+                    waveOut.Stop();
+                    waveOut.Dispose();
+                }
+                if (mplayer != null) {
+                    mplayer.Close();
+                }
+
+                isOpen = false;
+
+            }
+
+            public static void Stop() {
+
+                if (waveOut != null)
+                    waveOut.Stop();
+
+            }
+
+            public static void Open(string sFileName) {
+
+                try {
+                    Mp3FileReader mplayer = new Mp3FileReader(sFileName);
+                    waveOut = new WaveOut(); // or WaveOutEvent()
+                    waveOut.Init(mplayer);
+                    waveOut.PlaybackStopped += WaveOut_PlaybackStopped;
+
+                    isOpen = true;
+                } catch { }
+            }
+
+            public static void Play(bool loop, int volume) {
+                if (isOpen) {
+                    if (volume == 0) {
+                        waveOut.Volume = 0;
+                    } else {
+                        try {
+                            waveOut.Volume = 1 * (float)volume / 100;
+                        } catch {
+                            waveOut.Volume = 1;
+                        }
+                    }
+                    try {
+                        waveOut.Play();
+                    } catch {
+                    }
+                    isPlaying = true;
+                }
+            }
+
+            public static void Init() {
+
+            }
+
+            private static void WaveOut_PlaybackStopped(object sender, StoppedEventArgs e) {
+                isPlaying = false;
+            }
+
+            private static void Mplayer_PlayStateChange(int NewState) {
+                switch (NewState) {
+                    case 1:    // Stopped
+                        break;
+
+                    case 2:    // Paused
+                        break;
+
+                    case 3:    // Playing
+                        isPlaying = true;
+                        break;
+
+                    default:
+                        isPlaying = false;
+                        break;
+                }
+            }
+        }
+
+        public List<string> ListHaha = new List<string>();
+        public List<string> ListRandom = new List<string>();
+
+        public int getRand(int val) {
+            return ((val * 1103515245) + 12345) & 0x7fffffff;
+        }
+
+        public void AddMP3FromDirectory(List<string> ListMP3, string path) {
+
+            string[] filePaths = Directory.GetFiles(path, "*.mp3", SearchOption.TopDirectoryOnly);
+
+            for (int i = 0; i < filePaths.Length; i++) {                
+                ListMP3.Add(filePaths[i]);
+            }
+
+        }
+
+        public void InitParams(string param) {
+            RutonyBot.SayToWindow("SCAV Phrases Connected");
+
+            MP3Player.Init();
+
+            AddMP3FromDirectory(ListHaha, @"D:\_stream\_scav_mp3\Haha\");
+            AddMP3FromDirectory(ListRandom, @"E:\_stream\_scav_mp3\RandomSounds\");
+
+        }
+
+        public void Closing() {
+            
+            MP3Player.Stop();
+            MP3Player.Close();
+
+            RutonyBot.SayToWindow("SCAV Phrases Disconnected");
+        }
+
+        public void NewMessage(string site, string name, string text, bool system) {
+            //RutonyBot.SayToWindow(string.Format("site={0}, name={1}, text={2}", site, name, text));
+
+        }
+
+        public void NewMessageEx(string site, string name, string text, bool system, Dictionary<string, string> Params) {
+
+
+        }
+
+        public void PlayMP3(string Filename) {
+
+
+
+        }
+
+        public void PlayRandomSound(List<string> ListFiles) {
+
+            Random rnd = new Random(getRand((int)DateTime.Now.Ticks));
+            int indFile = rnd.Next(1, ListFiles.Count + 1) - 1;
+
+            if (System.IO.File.Exists(ListFiles[indFile])) {
+
+                if (MP3Player.isPlaying) {
+                    MP3Player.Stop();
+                }                
+
+                MP3Player.Open(ListFiles[indFile]);
+                MP3Player.Play(false, rnd.Next(10,60));
+
+            }
+
+        }
+
+        public void NewAlert(string site, string typeEvent, string subplan, string name, string text, float donate, string currency, int qty) {
+            //RutonyBot.SayToWindow(string.Format("site={0} typeEvent={1}/{2}, name={3}, text={4}, donate={5}/{6}, qty={7}",
+            //                                    site, typeEvent, subplan, name, text, donate, currency, qty));
+
+
+
+            if (typeEvent == "TwitchPoints" && donate == 500) {
+                PlayRandomSound(ListHaha);
+
+                RutonyBot.SayToWindow("TwitchPoints " + name + " " + donate.ToString(), System.Drawing.Color.GreenYellow);
+            }
+
+            if (typeEvent == "TwitchPoints" && donate == 501) {
+                PlayRandomSound(ListRandom);
+
+                RutonyBot.SayToWindow("TwitchPoints " + name + " " + donate.ToString(), System.Drawing.Color.GreenYellow);
+            }
+
+            if (typeEvent == "TwitchPoints" && donate == 503) {
+                PlayRandomSound(ListRandom);
+
+                RutonyBot.SayToWindow("TwitchPoints " + name + " " + donate.ToString(), System.Drawing.Color.GreenYellow);
+            }
+            
+        }
+    }
+}
+```
