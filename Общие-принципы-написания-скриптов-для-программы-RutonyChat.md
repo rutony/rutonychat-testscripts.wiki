@@ -975,8 +975,6 @@ namespace RutonyChat
         {
             try
             {
-                // Twitch-баллы в тестовом примере RutonyChat приходят как typeEvent == "TwitchPoints".
-                // Для VK Video Live название события может отличаться, поэтому ниже более мягкая проверка.
                 if (!IsPointsEvent(site, typeEvent))
                     return;
 
