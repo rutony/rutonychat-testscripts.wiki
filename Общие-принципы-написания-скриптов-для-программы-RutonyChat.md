@@ -906,199 +906,247 @@ namespace RutonyChat {
 
 ## Пример #6
 
-Пример проигрывания случайного звука из каталога при активации награды.
+Скрипт для RutonyChat отслеживает активацию Twitch Channel Points или баллов VK Video Live и автоматически проигрывает случайный звук из заранее указанной папки.
+
+В настройках скрипта задаётся основной каталог со звуками. Внутри этого каталога должны быть подпапки, названные по количеству баллов, например 100, 250, 500. Когда зритель активирует награду на определённое количество баллов, скрипт ищет подпапку с таким же названием и выбирает из неё случайный аудиофайл.
 
 ```csharp
-using System.IO;
 using System;
-using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading;
-using System.Net;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using NAudio.Wave;
 
-namespace RutonyChat {
-    public class Script {
+namespace RutonyChat
+{
+    public class Script
+    {
+        private string _baseDir = @"E:\_stream\sounds";
 
-        public static class MP3Player {
+        private readonly string[] _audioExtensions = new string[]
+        {
+            ".mp3", ".wav", ".wma", ".aiff", ".aif"
+        };
 
-            private static Mp3FileReader mplayer = null;
-            private static WaveOut waveOut;
+        private static readonly object _lock = new object();
+        private static readonly Queue<string> _queue = new Queue<string>();
+        private static readonly AutoResetEvent _queueSignal = new AutoResetEvent(false);
+        private static readonly Random _random = new Random();
 
-            private static bool isOpen = false;
-            public static bool isPlaying = false;
+        private static Thread _worker;
+        private static bool _running;
 
-            public static void Close() {
+        public void InitParams(string param)
+        {
+            if (!string.IsNullOrWhiteSpace(param))
+            {
+                _baseDir = param.Trim().Trim('"');
+            }
 
-                if (waveOut != null) {
-                    waveOut.Stop();
-                    waveOut.Dispose();
+            StartWorker();
+
+            RutonyBot.SayToWindow("[RandomPointsSound] Скрипт запущен. Каталог: " + _baseDir);
+        }
+
+        public void Closing()
+        {
+            _running = false;
+            _queueSignal.Set();
+
+            RutonyBot.SayToWindow("[RandomPointsSound] Скрипт остановлен.");
+        }
+
+        // Не используется, но оставлен для совместимости с форматом RutonyChat.
+        public void NewMessage(string site, string name, string text, bool system)
+        {
+        }
+
+        public void NewAlert(
+            string site,
+            string typeEvent,
+            string subplan,
+            string name,
+            string text,
+            float donate,
+            string currency,
+            int qty)
+        {
+            try
+            {
+                // Twitch-баллы в тестовом примере RutonyChat приходят как typeEvent == "TwitchPoints".
+                // Для VK Video Live название события может отличаться, поэтому ниже более мягкая проверка.
+                if (!IsPointsEvent(site, typeEvent))
+                    return;
+
+                int points = GetPointsAmount(donate, qty, text, subplan);
+
+                if (points <= 0)
+                {
+                    RutonyBot.SayToWindow("[RandomPointsSound] Не удалось определить число баллов. typeEvent=" + typeEvent);
+                    return;
                 }
-                if (mplayer != null) {
-                    mplayer.Close();
+
+                string folder = Path.Combine(_baseDir, points.ToString());
+
+                string[] files = Directory.GetFiles(folder, "*.*", SearchOption.TopDirectoryOnly)
+                    .Where(f => _audioExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                    .ToArray();
+
+                if (files.Length == 0)
+                {
+                    RutonyBot.SayToWindow("[RandomPointsSound] В папке нет звуков: " + folder);
+                    return;
                 }
 
-                isOpen = false;
+                string selected;
+
+                lock (_random)
+                {
+                    selected = files[_random.Next(files.Length)];
+                }
+
+                EnqueueSound(selected);
 
             }
+            catch (Exception ex)
+            {
+                RutonyBot.SayToWindow("[RandomPointsSound] Ошибка NewAlert: " + ex.Message);
+            }
+        }
 
-            public static void Stop() {
+        private bool IsPointsEvent(string site, string typeEvent)
+        {
 
-                if (waveOut != null)
-                    waveOut.Stop();
+            string s = (site ?? "").ToLowerInvariant();
+            string t = (typeEvent ?? "").ToLowerInvariant();
 
+            if (t == "twitchpoints" || t == "vkplaypoints")
+                return true;
+
+            return false;
+        }
+
+        private int GetPointsAmount(float donate, int qty, string text, string subplan)
+        {
+            int points = (int)Math.Round(donate);
+
+            if (points > 0)
+                return points;
+
+            if (qty > 0)
+                return qty;
+
+            points = ExtractFirstPositiveNumber(subplan);
+            if (points > 0)
+                return points;
+
+            points = ExtractFirstPositiveNumber(text);
+            if (points > 0)
+                return points;
+
+            return 0;
+        }
+
+        private int ExtractFirstPositiveNumber(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return 0;
+
+            Match match = Regex.Match(value, @"\d+");
+
+            if (!match.Success)
+                return 0;
+
+            int result;
+
+            if (int.TryParse(match.Value, out result))
+                return result;
+
+            return 0;
+        }
+
+        private void EnqueueSound(string file)
+        {
+            lock (_lock)
+            {
+                _queue.Enqueue(file);
             }
 
-            public static void Open(string sFileName) {
+            _queueSignal.Set();
+        }
 
-                try {
-                    Mp3FileReader mplayer = new Mp3FileReader(sFileName);
-                    waveOut = new WaveOut(); // or WaveOutEvent()
-                    waveOut.Init(mplayer);
-                    waveOut.PlaybackStopped += WaveOut_PlaybackStopped;
+        private void StartWorker()
+        {
+            if (_worker != null && _worker.IsAlive)
+                return;
 
-                    isOpen = true;
-                } catch { }
-            }
+            _running = true;
 
-            public static void Play(bool loop, int volume) {
-                if (isOpen) {
-                    if (volume == 0) {
-                        waveOut.Volume = 0;
-                    } else {
-                        try {
-                            waveOut.Volume = 1 * (float)volume / 100;
-                        } catch {
-                            waveOut.Volume = 1;
-                        }
+            _worker = new Thread(PlaybackLoop);
+            _worker.IsBackground = true;
+            _worker.Name = "RandomPointsSoundQueueWorker";
+            _worker.Start();
+        }
+
+        private void PlaybackLoop()
+        {
+            while (_running)
+            {
+                string file = null;
+
+                lock (_lock)
+                {
+                    if (_queue.Count > 0)
+                    {
+                        file = _queue.Dequeue();
                     }
-                    try {
-                        waveOut.Play();
-                    } catch {
+                }
+
+                if (file == null)
+                {
+                    _queueSignal.WaitOne(500);
+                    continue;
+                }
+
+                PlayFileBlocking(file);
+            }
+        }
+
+        private void PlayFileBlocking(string file)
+        {
+            try
+            {
+                if (!File.Exists(file))
+                {
+                    RutonyBot.SayToWindow("[RandomPointsSound] Файл не найден: " + file);
+                    return;
+                }
+
+                using (AudioFileReader reader = new AudioFileReader(file))
+                using (WaveOutEvent output = new WaveOutEvent())
+                {
+                    output.Init(reader);
+                    output.Play();
+
+                    while (_running && output.PlaybackState == PlaybackState.Playing)
+                    {
+                        Thread.Sleep(100);
                     }
-                    isPlaying = true;
+
+                    output.Stop();
                 }
             }
-
-            public static void Init() {
-
+            catch (Exception ex)
+            {
+                RutonyBot.SayToWindow(
+                    "[RandomPointsSound] Не удалось проиграть " +
+                    Path.GetFileName(file) +
+                    ": " +
+                    ex.Message
+                );
             }
-
-            private static void WaveOut_PlaybackStopped(object sender, StoppedEventArgs e) {
-                isPlaying = false;
-            }
-
-            private static void Mplayer_PlayStateChange(int NewState) {
-                switch (NewState) {
-                    case 1:    // Stopped
-                        break;
-
-                    case 2:    // Paused
-                        break;
-
-                    case 3:    // Playing
-                        isPlaying = true;
-                        break;
-
-                    default:
-                        isPlaying = false;
-                        break;
-                }
-            }
-        }
-
-        public List<string> ListHaha = new List<string>();
-        public List<string> ListRandom = new List<string>();
-
-        public int getRand(int val) {
-            return ((val * 1103515245) + 12345) & 0x7fffffff;
-        }
-
-        public void AddMP3FromDirectory(List<string> ListMP3, string path) {
-
-            string[] filePaths = Directory.GetFiles(path, "*.mp3", SearchOption.TopDirectoryOnly);
-
-            for (int i = 0; i < filePaths.Length; i++) {                
-                ListMP3.Add(filePaths[i]);
-            }
-
-        }
-
-        public void InitParams(string param) {
-            RutonyBot.SayToWindow("SCAV Phrases Connected");
-
-            MP3Player.Init();
-
-            AddMP3FromDirectory(ListHaha, @"D:\_stream\_scav_mp3\Haha\");
-            AddMP3FromDirectory(ListRandom, @"E:\_stream\_scav_mp3\RandomSounds\");
-
-        }
-
-        public void Closing() {
-            
-            MP3Player.Stop();
-            MP3Player.Close();
-
-            RutonyBot.SayToWindow("SCAV Phrases Disconnected");
-        }
-
-        public void NewMessage(string site, string name, string text, bool system) {
-            //RutonyBot.SayToWindow(string.Format("site={0}, name={1}, text={2}", site, name, text));
-
-        }
-
-        public void NewMessageEx(string site, string name, string text, bool system, Dictionary<string, string> Params) {
-
-
-        }
-
-        public void PlayMP3(string Filename) {
-
-
-
-        }
-
-        public void PlayRandomSound(List<string> ListFiles) {
-
-            Random rnd = new Random(getRand((int)DateTime.Now.Ticks));
-            int indFile = rnd.Next(1, ListFiles.Count + 1) - 1;
-
-            if (System.IO.File.Exists(ListFiles[indFile])) {
-
-                if (MP3Player.isPlaying) {
-                    MP3Player.Stop();
-                }                
-
-                MP3Player.Open(ListFiles[indFile]);
-                MP3Player.Play(false, rnd.Next(10,60));
-
-            }
-
-        }
-
-        public void NewAlert(string site, string typeEvent, string subplan, string name, string text, float donate, string currency, int qty) {
-            //RutonyBot.SayToWindow(string.Format("site={0} typeEvent={1}/{2}, name={3}, text={4}, donate={5}/{6}, qty={7}",
-            //                                    site, typeEvent, subplan, name, text, donate, currency, qty));
-
-
-
-            if (typeEvent == "TwitchPoints" && donate == 500) {
-                PlayRandomSound(ListHaha);
-
-                RutonyBot.SayToWindow("TwitchPoints " + name + " " + donate.ToString(), System.Drawing.Color.GreenYellow);
-            }
-
-            if (typeEvent == "TwitchPoints" && donate == 501) {
-                PlayRandomSound(ListRandom);
-
-                RutonyBot.SayToWindow("TwitchPoints " + name + " " + donate.ToString(), System.Drawing.Color.GreenYellow);
-            }
-
-            if (typeEvent == "TwitchPoints" && donate == 503) {
-                PlayRandomSound(ListRandom);
-
-                RutonyBot.SayToWindow("TwitchPoints " + name + " " + donate.ToString(), System.Drawing.Color.GreenYellow);
-            }
-            
         }
     }
 }
