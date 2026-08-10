@@ -43,6 +43,23 @@
         }
 
         SendTwitchCommand(TwitchCommands twitchCommand, string commandParams, string author, string username, string textUser);
+
+        По сути аргументы такие:
+          - Тип команды
+          - Команда с параметрами
+          - Автор сообщения/команды, то есть ключевое слово $author
+          - Никнейм сообщения/команды, ключевое слово $name
+          - Текст от никнейма, $text
+          - Наличие канальной авторизации
+
+SendTwitchCommand(
+    TwitchCommands команда,     // например timeout
+    string commandParams,       // например "$name 600 Причина: $text"
+    string author,              // $author
+    string username,            // $name
+    string textUser,            // $text
+    bool isChannelAuth = false  // использовать OAuth канала
+)
 ```
 
 Примеры использования:
@@ -51,7 +68,7 @@
 // включить режим чат только для подписчиков
 RutonyBot.SendTwitchCommand(RutonyBot.TwitchCommands.subscribers, "", "rutony","rutony","");
 // таймаут на 600 секунд
-RutonyBot.SendTwitchCommand(RutonyBot.TwitchCommands.timeout, "vasya 600 Тестовый бан", "rutony","rutony","");
+RutonyBot.SendTwitchCommand(RutonyBot.TwitchCommands.timeout, "vasya 600 Тестовый бан", "","","");
 // анонс
 RutonyBot.SendTwitchCommand(RutonyBot.TwitchCommands.announceBlue, "$name проводит анонс с текстом $text", "rutony","ItsMyAnnounce","Test text");
 ```
