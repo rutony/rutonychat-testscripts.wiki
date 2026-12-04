@@ -127,6 +127,97 @@ namespace RutonyChat {
 
 Если в строковом параметре автономного скрипта указать другую команду, она заменит `!extension`.
 
+## Болванка для своего расширения
+
+Если нужен свой источник или своё действие, начните с этой заготовки. Сохраните её в отдельный `.cs`-файл и подключите через **«Автономные скрипты»**, как описано выше.
+
+В болванке уже объявлены одно событие с текстовым полем и одно действие с параметром и результатом. Она сама не генерирует события: подключите свой источник в `StartAsync` и вызывайте `PublishMyEventAsync`, когда от него приходят данные. Обработчик действия пока просто возвращает входной текст.
+
+```csharp
+using System.Threading;
+using System.Threading.Tasks;
+using RutonyChat.Scripting;
+
+namespace RutonyChat {
+    // Каждый автономный скрипт компилируется отдельно: имя класса Script можно оставить.
+    public sealed class Script : ITriggerExtension {
+        private ITriggerExtensionContext extension;
+
+        // Необязательно. Здесь доступны параметры из формы автономного скрипта.
+        public void InitParams(string parameters) {
+        }
+
+        public void Register(ITriggerExtensionContext context) {
+            extension = context;
+
+            // ID не меняйте после создания триггеров. Name и Description менять можно.
+            context.RegisterEvent(new ScriptEventDescriptor {
+                Id = "my_event",
+                Name = "Моё событие",
+                Description = "Замените описанием своего источника",
+                Fields = new[] {
+                    new ScriptField("text", "Текст события", ScriptFieldType.Text)
+                }
+            });
+
+            context.RegisterAction(new ScriptActionDescriptor {
+                Id = "my_action",
+                Name = "Моё действие",
+                Description = "Замените описанием своего действия",
+                Parameters = new[] {
+                    new ScriptField("text", "Текст", ScriptFieldType.Text)
+                },
+                Results = new[] {
+                    new ScriptField("result", "Результат", ScriptFieldType.Text)
+                }
+            }, ExecuteAsync);
+        }
+
+        public Task StartAsync(CancellationToken cancellationToken) {
+            // Здесь подключите свой источник: подпишитесь на события, запустите опрос и т. п.
+            // Для фоновой работы используйте extension.CancellationToken.
+            // Пока источник не подключён, болванка сама события не публикует.
+            return Task.CompletedTask;
+        }
+
+        // Вызывайте этот метод из обработчика своего источника и ожидайте завершения.
+        private Task PublishMyEventAsync(string text) {
+            // Имена и типы полей должны соответствовать Fields события my_event.
+            return extension.PublishAsync("my_event", new { text = text }, extension.CancellationToken);
+        }
+
+        private Task ExecuteAsync(IScriptActionContext action, CancellationToken cancellationToken) {
+            cancellationToken.ThrowIfCancellationRequested();
+            string text = action.Parameters.GetString("text");
+
+            // Здесь выполните своё действие. Пока результат просто повторяет входной текст.
+            // Для асинхронной операции сделайте метод async и используйте await с токеном.
+            action.SetResult("result", text);
+            // Результат доступен следующим действиям через $local.script.result.
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) {
+            // Отпишитесь от событий, закройте подключения и освободите ресурсы источника.
+            // Токен extension.CancellationToken к этому моменту уже отменён.
+            return Task.CompletedTask;
+        }
+    }
+}
+```
+
+Что заменить:
+
+- В `Register` — идентификаторы, названия, описания и наборы полей вашего события и действия.
+- В `StartAsync` — подключение источника: подписку на события, опрос сервиса или другую фоновую работу.
+- В `PublishMyEventAsync` — данные, передаваемые событию. Имена и типы должны совпадать с объявленными `Fields`.
+- В `ExecuteAsync` — код своего действия и заполнение объявленных `Results` через `SetResult`.
+- В `StopAsync` — отписку от событий и освобождение ресурсов.
+
+Если нужны только события или только действия, удалите ненужную регистрацию и связанные с ней методы. `InitParams` также можно удалить, если параметры автономного скрипта не используются.
+
+Болванка и полный пример выше — **два самостоятельных скрипта**. Не вставляйте их в один файл: оба содержат класс `RutonyChat.Script`.
+
 ## Как устроена регистрация
 
 Метод `Register` объявляет возможности скрипта:
